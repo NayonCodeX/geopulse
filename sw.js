@@ -5,11 +5,13 @@
    NEVER caches Firebase data: live location always comes from the network.
    Full offline map TILES are out of scope — the map background needs
    internet, but all panels/stats/stops work offline. */
-const CACHE = 'geopulse-v1';
+const CACHE = 'geopulse-v2';
 const SHELL = [
   'index.html',
   'manifest.json',
   'icon.svg',
+  'icon-192.png',
+  'icon-512.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
 ];

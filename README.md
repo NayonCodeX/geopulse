@@ -1,9 +1,29 @@
-# 📍 GeoPulse — নিজের ফোনের লাইভ লোকেশন ট্র্যাকার
+<div align="center">
 
-> **নিজের ফোন কোথায় গেল, কতদূর ঘুরলো, কোথায় কতক্ষণ থামলো — লাইভ ম্যাপে দেখো।**
-> ফোনটা মাঝে মাঝে বাড়ির অন্য কেউ নিয়ে গেলে, ফোন কোথায় কোথায় গেল সেটা এই ড্যাশবোর্ডে দেখা যাবে।
+# 📍 GeoPulse
 
-🌐 **Live site:** https://geopulse-nayoncodex.vercel.app/
+### নিজের ফোন কোথায় গেল, কতদূর ঘুরলো, কোথায় কতক্ষণ থামলো — লাইভ ম্যাপে দেখো।
+
+[![Live Site](https://img.shields.io/badge/🌐_Live_Site-geopulse--nayoncodex.vercel.app-00e68a?style=for-the-badge)](https://geopulse-nayoncodex.vercel.app/)
+[![GitHub](https://img.shields.io/badge/GitHub-NayonCodeX-181717?style=for-the-badge&logo=github)](https://github.com/NayonCodeX/geopulse)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
+[![PWA](https://img.shields.io/badge/PWA-Installable-00c8ff?style=for-the-badge)](https://geopulse-nayoncodex.vercel.app/)
+[![Android APK](https://img.shields.io/badge/Android_APK-GitHub_Actions-3DDC84?style=for-the-badge&logo=android)](https://github.com/NayonCodeX/geopulse/actions)
+
+**[🌐 লাইভ ড্যাশবোর্ড খুলো](https://geopulse-nayoncodex.vercel.app/)** &nbsp;·&nbsp; **[⬇️ Download (ZIP)](https://github.com/NayonCodeX/geopulse/archive/refs/heads/main.zip)**
+
+</div>
+
+---
+
+## 📥 Download
+
+**পুরো প্রজেক্ট ZIP হিসেবে নামাও:**
+[⬇️ Download GeoPulse (ZIP)](https://github.com/NayonCodeX/geopulse/archive/refs/heads/main.zip)
+
+**📱 ফোনে ইনস্টল — দুইভাবে:**
+1. **ড্যাশবোর্ড (PWA):** সাইট খুলে Chrome মেনু → **Add to Home screen** — অফলাইনেও শেষ জানা লোকেশন দেখাবে।
+2. **Android অ্যাপ (APK):** [Releases](https://github.com/NayonCodeX/geopulse/releases) থেকে `app-debug.apk` নামাও — সরাসরি ইনস্টল হয়, কোনো keystore লাগে না। APK-টা GitHub Actions-এ ক্লাউডে বানানো হয় (এই VM-এ Gradle চলে না বলে)।
 
 ---
 
@@ -96,11 +116,6 @@ POST {databaseURL}/devices/main/geofence-events.json
 - বদলাতে: ড্যাশবোর্ডের ⚙️ সেটিংস → "PIN বদলাও" → সেভ করো।
 - PIN শুধু ড্যাশবোর্ডের UI লক — সার্ভার-সাইড সিকিউরিটি না।
 
-## 📥 ডাউনলোড
-
-পুরো প্রজেক্ট ZIP হিসেবে নামাও:
-https://github.com/NayonCodeX/geopulse/archive/refs/heads/main.zip
-
 ## 🛠️ টেকনোলজি
 
 - ড্যাশবোর্ড: একটাই `index.html` — Leaflet 1.9.4 + OpenStreetMap (ফ্রি, কোনো API key লাগে না)
@@ -114,3 +129,11 @@ Made by Nayon Ahamed · NayonCodeX ·
 [Facebook](https://www.facebook.com/NayonAhamedOfficial)
 
 > নিজের ফোনের লোকেশন দেখার ব্যক্তিগত টুল — অন্য কারো ফোন ট্র্যাক করার জন্য নয়।
+
+---
+
+## 📦 Release — APK কীভাবে আসে
+
+- **v1.0.0** ট্যাগে Release বানালে GitHub Actions (`.github/workflows/build-apk.yml`) অটো APK বানায় — `app-debug.apk` সরাসরি Release-এ লেগে যায়।
+- এটা **DEBUG build** — ফোনে সরাসরি ইনস্টল হয়, কোনো keystore বা সাইনিং লাগে না। keystore কখনো বানানো/ছোঁয়া হয় না।
+- Workflow চালাতে: repo-র **Actions** ট্যাব → **Build GeoPulse APK (debug)** → **Run workflow**, অথবা Release publish করো।
