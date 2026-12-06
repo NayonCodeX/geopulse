@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#070b09">
+<title>GeoPulse — নিজের ফোনের লোকেশন</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo">📍 Geo<span>Pulse</span></div>
+    <div class="ver">v1.0.0</div>
+  </header>
+
+  <section class="card status-card">
+    <div class="status-row">
+      <span id="trackDot" class="dot off"></span>
+      <span id="trackText" class="status-text">ট্র্যাকিং বন্ধ আছে</span>
+    </div>
+    <div class="coords" id="coordsText">—</div>
+    <div class="meta-grid">
+      <div><div class="meta-label">শেষ পাঠানো</div><div class="meta-val" id="lastSent">—</div></div>
+      <div><div class="meta-label">নির্ভুলতা</div><div class="meta-val" id="accuracyVal">—</div></div>
+      <div><div class="meta-label">ব্যাটারি</div><div class="meta-val" id="batteryVal">—</div></div>
+      <div><div class="meta-label">Firebase</div><div class="meta-val" id="fbState">—</div></div>
+    </div>
+    <button id="toggleBtn" class="btn primary big">▶️ ট্র্যাকিং চালু করো</button>
+    <p id="appMsg" class="msg"></p>
+  </section>
+
+  <section class="card">
+    <h2>🏠 হোম জোন (Geofence)</h2>
+    <p>বাসার এলাকা সেট করো — ফোন ঢুকলে/বেরোলে ড্যাশবোর্ডে দেখাবে।</p>
+    <div class="meta-grid">
+      <div><div class="meta-label">জোন</div><div class="meta-val" id="gfState">—</div></div>
+      <div><div class="meta-label">অফলাইনে জমা</div><div class="meta-val" id="queueState">0 পয়েন্ট</div></div>
+    </div>
+    <label style="display:block;margin-top:10px;font-size:13px;color:var(--muted)">Radius (মিটার): <input id="gfRadiusInput" type="number" min="50" max="5000" step="50" value="200" style="width:90px;background:var(--bg);border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:6px 8px"></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button id="gfSetBtn" class="btn">📍 এখনকার জায়গা = বাসা</button>
+      <button id="gfClearBtn" class="btn">জোন মুছো</button>
+    </div>
+    <p class="msg" id="gfMsg"></p>
+  </section>
+
+  <section class="card">
+    <h2>📊 ড্যাশবোর্ড</h2>
+    <p>ফোন কোথায় গেল, কতদূর ঘুরলো, কোথায় থামলো — সব লাইভ ম্যাপে দেখো।</p>
+    <button id="openDashBtn" class="btn">🌐 ড্যাশবোর্ড খোলো</button>
+  </section>
+
+  <section class="card">
+    <h2>ℹ️ কীভাবে কাজ করে</h2>
+    <ul>
+      <li>ট্র্যাকিং চালু করলে ফোনের GPS থেকে <b>প্রতি ৩০ সেকেন্ডে</b> (অথবা ২০ মিটার নড়লে) লোকেশন Firebase-এ যায়।</li>
+      <li>অ্যাপ বন্ধ থাকলেও চলে — নোটিফিকেশনে সবসময় দেখাবে <b>"লোকেশন শেয়ার চালু আছে"</b>।</li>
+      <li><b>অফলাইনেও কাজ করে:</b> ইন্টারনেট না থাকলে লোকেশন ফোনে জমা থাকে, নেট ফিরলেই অটো Firebase-এ চলে যায় — ওপরে "অফলাইনে জমা" সংখ্যাটা দেখাবে।</li>
+      <li><b>হোম জোন:</b> ওপরে বাসার এলাকা সেট করলে ফোন ঢুকলে/বেরোলে ড্যাশবোর্ডে দেখাবে।</li>
+      <li>শুধু <b>লোকেশন</b> পাঠায় — SMS, কল, ছবি বা অন্য কোনো ডেটা পড়ে না।</li>
+      <li>এটা <b>নিজের ফোনের</b> জন্য — অন্য কারো ফোনে লুকিয়ে বসানোর টুল না।</li>
+    </ul>
+  </section>
+
+  <footer>
+    Made by Nayon Ahamed · NayonCodeX<br>
+    <a href="https://github.com/NayonCodeX" target="_blank" rel="noopener">GitHub</a> ·
+    <a href="https://www.facebook.com/NayonAhamedOfficial" target="_blank" rel="noopener">Facebook</a>
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

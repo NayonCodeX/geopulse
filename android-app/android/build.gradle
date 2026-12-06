@@ -1,0 +1,25 @@
+// Top-level build file for the NexaAuth Capacitor Android project.
+// Run from the project root:  npm install && npx cap sync android
+// Then open android/ in Android Studio, or build with Gradle (needs Android SDK).
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.5.2'
+    }
+}
+
+apply from: "variables.gradle"
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}

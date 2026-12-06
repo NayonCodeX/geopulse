@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#070b09">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<title>GeoPulse — নিজের ফোনের লাইভ লোকেশন</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --bg: #070b09; --card: #0c1410; --card2: #0e1a13; --border: #1c3527; --border2: #26482f;
+    --green: #00e68a; --green-dim: #00b96f; --cyan: #00c8ff; --red: #ff5c5c; --gold: #ffbf00;
+    --text: #eaf5ec; --muted: #9db8a8; --muted2: #7fa08a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: radial-gradient(900px 500px at 15% -10%, rgba(0,230,138,.07), transparent 60%),
+                radial-gradient(800px 500px at 90% 0%, rgba(0,200,255,.06), transparent 60%), var(--bg);
+    color: var(--text); font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh; line-height: 1.55;
+  }
+  a { color: var(--cyan); }
+  /* ---------- Top bar ---------- */
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 26px 10px; max-width: 1460px; margin: 0 auto; }
+  .logo { font-size: 28px; font-weight: 900; letter-spacing: 1px; color: var(--green); text-shadow: 0 0 20px rgba(0,230,138,.45); }
+  .logo span { color: var(--cyan); }
+  .logo small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 2.5px; color: var(--muted); text-shadow: none; margin-top: 2px; }
+  .mode-badge { font-size: 13px; font-weight: 800; padding: 6px 13px; border-radius: 20px; }
+  .mode-badge.demo { background: rgba(255,191,0,.15); color: var(--gold); border: 1px solid var(--gold); }
+  .mode-badge.live { background: rgba(0,230,138,.13); color: var(--green); border: 1px solid var(--green); }
+  .mode-badge.live::before { content: "● "; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+  .clock { margin-left: auto; text-align: right; }
+  .clock .time { font-size: 23px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+  .clock .date { font-size: 12px; color: var(--muted); }
+  .icon-btn { background: var(--card); border: 1px solid var(--border2); color: var(--text); border-radius: 12px; padding: 8px 13px; font-size: 15px; cursor: pointer; }
+  .icon-btn:hover { border-color: var(--green); }
+  /* ---------- Demo banner ---------- */
+  #demoBanner { display: none; max-width: 1460px; margin: 6px auto 0; padding: 0 26px; }
+  #demoBanner.show { display: block; }
+  #demoBanner .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: linear-gradient(90deg, #2b1f00, #241a00); border: 2px solid var(--gold); border-radius: 14px; padding: 12px 16px; font-weight: 700; }
+  #demoBanner .go-live { margin-left: auto; background: var(--green); color: #04140a; border: none; border-radius: 10px; padding: 9px 16px; font-weight: 800; font-size: 14px; cursor: pointer; }
+  /* ---------- Live status bar ---------- */
+  #liveBar { display: none; max-width: 1460px; margin: 6px auto 0; padding: 0 26px; }
+  #liveBar.show { display: block; }
+  #liveBar .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; background: var(--card); border: 1px solid var(--border2); border-radius: 14px; padding: 10px 16px; font-size: 14px; }
+  .live-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); animation: pulse 1.6s infinite; }
+  .live-dot.stale { background: var(--red); box-shadow: 0 0 10px var(--red); animation: none; }
+  #liveBar b { color: var(--green); }
+  #liveBar.stale b { color: var(--red); }
+  /* ---------- Layout ---------- */
+  .wrap { max-width: 1460px; margin: 0 auto; padding: 14px 26px 30px; }
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 14px; }
+  .stat { background: linear-gradient(180deg, var(--card2), var(--card)); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; box-shadow: 0 4px 18px rgba(0,0,0,.35); transition: transform .15s ease, border-color .15s ease; }
+  .stat:hover { transform: translateY(-2px); border-color: var(--border2); }
+  .stat .label { font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: .5px; }
+  .stat .value { font-size: 26px; font-weight: 900; color: #fff; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat .value small { font-size: 14px; color: var(--muted); font-weight: 700; }
+  .stat .sub { font-size: 12px; color: var(--muted2); margin-top: 2px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .controls input[type="date"] { background: var(--card); border: 1px solid var(--border2); color: var(--text); border-radius: 10px; padding: 8px 12px; font-size: 15px; }
+  .btn { background: var(--card); border: 1px solid var(--border2); color: var(--text); border-radius: 10px; padding: 9px 15px; font-size: 14px; font-weight: 700; cursor: pointer; transition: border-color .15s ease, filter .15s ease, transform .1s ease; }
+  .btn:active { transform: scale(.97); }
+  .btn:hover { border-color: var(--green); }
+  .btn.primary { background: var(--green); color: #04140a; border-color: var(--green); }
+  .btn.primary:hover { filter: brightness(1.1); }
+  #map { height: 520px; border-radius: 16px; border: 1px solid var(--border2); overflow: hidden; background: #0a0f0c; z-index: 1; }
+  .leaflet-container { font-family: inherit; }
+  .map-watermark { position: absolute; right: 10px; bottom: 24px; z-index: 500; background: rgba(0,0,0,.75); color: var(--gold); border: 1px solid var(--gold); font-weight: 800; font-size: 13px; padding: 5px 10px; border-radius: 8px; pointer-events: none; }
+  .phone-marker { width: 22px; height: 22px; border-radius: 50%; background: var(--green); border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(0,230,138,.35), 0 0 18px rgba(0,230,138,.8); }
+  .stop-marker { width: 26px; height: 26px; border-radius: 50%; background: var(--cyan); color: #04140a; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px; box-shadow: 0 0 10px rgba(0,200,255,.7); }
+  /* ---------- Stops ---------- */
+  .section-title { font-size: 19px; font-weight: 800; margin: 20px 0 10px; }
+  .section-title small { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .stop-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px 16px; margin-bottom: 10px; display: flex; gap: 14px; align-items: center; }
+  .stop-num { width: 34px; height: 34px; min-width: 34px; border-radius: 50%; background: var(--cyan); color: #04140a; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px; }
+  .stop-card .place { font-weight: 800; font-size: 16px; }
+  .stop-card .meta { font-size: 13px; color: var(--muted); }
+  .stop-card .dur { margin-left: auto; text-align: right; font-weight: 800; color: var(--gold); white-space: nowrap; }
+  /* ---------- Empty state ---------- */
+  #emptyState { display: none; background: var(--card); border: 1px dashed var(--border2); border-radius: 16px; padding: 34px 20px; text-align: center; margin-top: 14px; }
+  #emptyState.show { display: block; }
+  #emptyState .big { font-size: 44px; }
+  #emptyState h3 { font-size: 20px; margin: 8px 0 4px; }
+  #emptyState p { color: var(--muted); max-width: 560px; margin: 0 auto 14px; }
+  /* ---------- Footer ---------- */
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 8px 20px 26px; max-width: 1460px; margin: 0 auto; }
+  footer a { color: var(--cyan); text-decoration: none; }
+  /* ---------- Modal ---------- */
+  .modal-back { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
+  .modal-back.show { display: flex; }
+  .modal { background: var(--card2); border: 1px solid var(--border2); border-radius: 16px; max-width: 560px; width: 100%; max-height: 88vh; overflow-y: auto; padding: 22px; }
+  .modal h2 { font-size: 20px; margin-bottom: 6px; }
+  .modal p { color: var(--muted); font-size: 14px; margin-bottom: 12px; }
+  .modal label { display: block; font-size: 13px; font-weight: 700; color: var(--muted); margin: 12px 0 4px; }
+  .modal input[type="text"], .modal input[type="password"] { width: 100%; background: var(--bg); border: 1px solid var(--border2); color: var(--text); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+  .modal .row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .modal .note { background: rgba(255,191,0,.08); border: 1px solid var(--gold); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-top: 14px; }
+  .modal .ok { color: var(--green); font-weight: 700; font-size: 14px; margin-top: 10px; display: none; }
+  /* ---------- PIN screen ---------- */
+  #pinScreen { position: fixed; inset: 0; background: var(--bg); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #pinScreen.hidden { display: none; }
+  .pin-card { background: var(--card); border: 1px solid var(--border2); border-radius: 18px; padding: 30px 26px; max-width: 360px; width: 100%; text-align: center; }
+  .pin-card .pin-logo { font-size: 44px; }
+  .pin-card h1 { font-size: 24px; margin: 6px 0 2px; }
+  .pin-card p { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+  .pin-card input { width: 100%; background: var(--bg); border: 1px solid var(--border2); color: #fff; border-radius: 12px; padding: 12px; font-size: 22px; text-align: center; letter-spacing: 10px; }
+  .pin-card .error { color: var(--red); font-size: 13px; margin-top: 8px; display: none; }
+  .pin-card .btn { width: 100%; margin-top: 14px; }
+  /* ---------- Banners: offline + low battery ---------- */
+  #offlineBanner, #batteryAlert { display: none; max-width: 1460px; margin: 6px auto 0; padding: 0 26px; }
+  #offlineBanner.show, #batteryAlert.show { display: block; }
+  #offlineBanner .inner { background: linear-gradient(90deg, #0a1a2a, #0d1520); border: 1px solid var(--cyan); border-radius: 14px; padding: 10px 16px; font-weight: 700; font-size: 14px; }
+  #batteryAlert .inner { background: linear-gradient(90deg, #2b0a0a, #200808); border: 2px solid var(--red); border-radius: 14px; padding: 10px 16px; font-weight: 800; font-size: 14px; }
+  /* ---------- Trip summary ---------- */
+  .trip-card { background: linear-gradient(180deg, var(--card2), var(--card)); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; margin-top: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+  .trip-card h3 { font-size: 16px; margin-bottom: 10px; }
+  .trip-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .trip-item .label { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .trip-item .value { font-size: 22px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; }
+  .trip-item .value small { font-size: 13px; color: var(--muted); }
+  /* ---------- Playback ---------- */
+  .playback { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; margin-top: 12px; }
+  .playback input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--green); }
+  .playback .play-time { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 110px; text-align: center; }
+  .playback select { background: var(--card); border: 1px solid var(--border2); color: var(--text); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+  /* ---------- Geofence ---------- */
+  .gf-card { background: linear-gradient(180deg, var(--card2), var(--card)); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; margin-top: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+  .gf-card h3 { font-size: 16px; margin-bottom: 4px; }
+  .gf-card p { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .gf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .gf-row input[type="number"] { background: var(--bg); border: 1px solid var(--border2); color: var(--text); border-radius: 10px; padding: 9px 12px; font-size: 14px; width: 120px; }
+  .gf-status { font-weight: 800; }
+  .gf-events { margin-top: 10px; }
+  .gf-event { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; }
+  .gf-event b { color: var(--green); }
+  .gf-event.out b { color: var(--gold); }
+  @media (max-width: 900px) {
+    .trip-grid { grid-template-columns: repeat(2, 1fr); }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    #map { height: 420px; }
+    .topbar, .wrap { padding-left: 14px; padding-right: 14px; }
+    #demoBanner, #liveBar { padding-left: 14px; padding-right: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- PIN lock -->
+<div id="pinScreen">
+  <div class="pin-card">
+    <div class="pin-logo">📍</div>
+    <h1>GeoPulse</h1>
+    <p>নিজের ফোনের লোকেশন দেখতে PIN দাও<br><small>(ডিফল্ট PIN: 1234 — সেটিংস থেকে বদলে নিও)</small></p>
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off">
+    <div id="pinError" class="error">ভুল PIN। আবার চেষ্টা করো।</div>
+    <button id="unlockBtn" class="btn primary">আনলক করো</button>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="logo">📍 Geo<span>Pulse</span><small>নিজের ফোনের লাইভ লোকেশন</small></div>
+  <span id="modeBadge" class="mode-badge demo">ডেমো — আসল ডেটা না</span>
+  <div class="clock"><div class="time" id="clockTime">--:--:--</div><div class="date" id="clockDate">ঢাকা সময়</div></div>
+  <button class="icon-btn" id="settingsBtn" title="সেটিংস">⚙️</button>
+</header>
+
+<!-- Loud demo banner -->
+<div id="demoBanner"><div class="inner">
+  <span>⚠️ ডেমো মোড — এটা আসল ডেটা না, শুধু দেখার জন্য বানানো নমুনা রুট। আসল লাইভ লোকেশন দেখতে Firebase কনফিগ বসাও।</span>
+  <button class="go-live" id="goLiveBtn">লাইভ মোডে যাও →</button>
+</div></div>
+
+<!-- Live status bar -->
+<div id="liveBar"><div class="inner">
+  <span class="live-dot" id="liveDot"></span>
+  <span id="liveText"><b>লাইভ</b> — ফোন থেকে আসল ডেটা আসছে</span>
+  <span>শেষ আপডেট: <b id="lastUpdateSec">—</b></span>
+  <span>ব্যাটারি: <b id="liveBattery">—</b></span>
+</div></div>
+
+<!-- Offline + low-battery banners -->
+<div id="offlineBanner"><div class="inner">📶 অফলাইন — শেষ জানা লোকেশন দেখাচ্ছি। ইন্টারনেট ফিরলেই লাইভ আপডেট আসবে। <span id="offlineSavedAt"></span></div></div>
+<div id="batteryAlert"><div class="inner">🔋 ফোনের ব্যাটারি কম! <span id="batteryAlertText"></span></div></div>
+
+<main class="wrap">
+  <div class="stats">
+    <div class="stat"><div class="label">আজকের মোট দূরত্ব</div><div class="value" id="statDistance">—</div><div class="sub" id="statDistanceSub">আজকের রুট</div></div>
+    <div class="stat"><div class="label">থামার জায়গা</div><div class="value" id="statStops">—</div><div class="sub">৫ মিনিটের বেশি থেমেছে</div></div>
+    <div class="stat"><div class="label">শেষ দেখা</div><div class="value" id="statLastSeen" style="font-size:19px">—</div><div class="sub" id="statLastSeenSub">ফোনের শেষ লোকেশন</div></div>
+    <div class="stat"><div class="label">ব্যাটারি</div><div class="value" id="statBattery">—</div><div class="sub">ফোনের ব্যাটারি</div></div>
+    <div class="stat"><div class="label">স্ট্যাটাস</div><div class="value" id="statStatus" style="font-size:19px">—</div><div class="sub" id="statStatusSub">৫ মিনিটের মধ্যে আপডেট এলে অনলাইন</div></div>
+    <div class="stat"><div class="label">বর্তমান গতি</div><div class="value" id="statSpeed">—</div><div class="sub" id="statSpeedSub">ফোন কত জোরে চলছে</div></div>
+  </div>
+
+  <div class="controls">
+    <label for="dayPicker" style="font-weight:700">দিন:</label>
+    <input type="date" id="dayPicker">
+    <button class="btn" id="refreshBtn">🔄 রিফ্রেশ</button>
+    <button class="btn" id="centerBtn">🎯 ফোনের জায়গায় যাও</button>
+    <button class="btn" id="gpxBtn">⬇️ GPX ডাউনলোড</button>
+    <button class="btn primary" id="goLiveBtn2" style="display:none">লাইভ মোডে যাও →</button>
+  </div>
+
+  <div id="map"></div>
+
+  <!-- Route playback -->
+  <div class="playback" id="playbackBar">
+    <button class="btn primary" id="playBtn">▶️ রুট চালাও</button>
+    <input type="range" id="playRange" min="0" max="100" value="0" step="0.1" aria-label="রুট প্লেব্যাক">
+    <span class="play-time" id="playTime">—</span>
+    <select id="playSpeed" title="প্লেব্যাক গতি">
+      <option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option><option value="30">30×</option>
+    </select>
+  </div>
+
+  <!-- Trip summary -->
+  <div class="trip-card" id="tripCard">
+    <h3>🧭 আজকের ট্রিপের হিসাব</h3>
+    <div class="trip-grid">
+      <div class="trip-item"><div class="label">মোট দূরত্ব</div><div class="value" id="tripDistance">—</div></div>
+      <div class="trip-item"><div class="label">চলন্ত সময়</div><div class="value" id="tripMoving">—</div></div>
+      <div class="trip-item"><div class="label">সর্বোচ্চ গতি</div><div class="value" id="tripMaxSpeed">—</div></div>
+      <div class="trip-item"><div class="label">থামার সংখ্যা</div><div class="value" id="tripStops">—</div></div>
+    </div>
+  </div>
+
+  <div id="emptyState">
+    <div class="big">📍</div>
+    <h3>এখনো কোনো লোকেশন আসেনি</h3>
+    <p>ফোনের অ্যাপ থেকে এখনো আসল GPS ডেটা আসেনি। ফোনে GeoPulse অ্যাপ খুলে ট্র্যাকিং চালু করো — লোকেশন আসলেই এখানে রুট দেখাবে। কোনো নকল লোকেশন দেখানো হয় না।</p>
+    <button class="btn primary" id="emptyGoLive">কীভাবে চালু করবো দেখো</button>
+  </div>
+
+  <h2 class="section-title">🛑 আজকের থামার জায়গা <small id="stopsNote"></small></h2>
+  <div id="stopsList"><p style="color:var(--muted)">এখনো কোনো থামার জায়গা পাওয়া যায়নি।</p></div>
+
+  <!-- Geofence / home zone -->
+  <h2 class="section-title">🏠 হোম জোন (Geofence) <small>বাড়ির এলাকায় ঢুকলে/বেরোলে জানাবে</small></h2>
+  <div class="gf-card">
+    <h3>নিরাপদ এলাকা <span class="gf-status" id="gfStatus">—</span></h3>
+    <p>বাসার জায়গা আর কত মিটার এলাকা (radius) — সেভ করলে ম্যাপে নীল বৃত্ত দেখাবে। ফোনের অ্যাপও নিজে চেক করে ঢোকা/বেরোনোর খবর পাঠায়। ম্যাপে ক্লিক করলেও কেন্দ্র বদলানো যায়।</p>
+    <div class="gf-row">
+      <span id="gfCenterLabel">কেন্দ্র: সেট করা হয়নি</span>
+      <label style="font-weight:700" for="gfRadius">Radius:</label>
+      <input type="number" id="gfRadius" min="50" max="5000" step="50" value="200"> <span>মিটার</span>
+      <button class="btn" id="gfUsePhoneBtn">📍 ফোনের এখনকার জায়গা</button>
+      <button class="btn primary" id="gfSaveBtn">সেভ করো</button>
+      <button class="btn" id="gfClearBtn">মুছে ফেলো</button>
+    </div>
+    <div class="gf-events" id="gfEvents"></div>
+  </div>
+</main>
+
+<footer>
+  Made by Nayon Ahamed · NayonCodeX ·
+  <a href="https://github.com/NayonCodeX" target="_blank" rel="noopener">GitHub</a> ·
+  <a href="https://www.facebook.com/NayonAhamedOfficial" target="_blank" rel="noopener">Facebook</a><br>
+  নিজের ফোনের লোকেশন দেখার ব্যক্তিগত টুল — অন্য কারো ফোন ট্র্যাক করার জন্য নয়।
+</footer>
+
+<!-- Settings modal -->
+<div class="modal-back" id="settingsModal">
+  <div class="modal">
+    <h2>⚙️ সেটিংস — লাইভ মোড</h2>
+    <p>আসল লাইভ লোকেশন দেখতে Firebase কনফিগ বসাও। কনফিগ না থাকলে ড্যাশবোর্ড ডেমো দেখায় — <b>ডেমো আসল ডেটা না</b>।</p>
+    <label>Firebase Database URL (https://...firebasedatabase.app)</label>
+    <input type="text" id="cfgDbUrl" placeholder="https://geopulse-xxxx-default-rtdb.asia-southeast1.firebasedatabase.app">
+    <label>Firebase API Key (ঐচ্ছিক)</label>
+    <input type="text" id="cfgApiKey" placeholder="AIza...">
+    <label>Firebase Project ID (ঐচ্ছিক)</label>
+    <input type="text" id="cfgProjectId" placeholder="geopulse-xxxx">
+    <label>PIN বদলাও (৪ সংখ্যা)</label>
+    <input type="password" id="cfgPin" inputmode="numeric" maxlength="8" placeholder="নতুন PIN (খালি রাখলে আগেরটাই থাকবে)">
+    <div class="row">
+      <button class="btn primary" id="saveCfgBtn">সেভ করো — লাইভ মোডে যাও</button>
+      <button class="btn" id="demoBtn">ডেমো দেখো</button>
+      <button class="btn" id="closeSettingsBtn">বন্ধ করো</button>
+    </div>
+    <div class="ok" id="cfgSaved">✓ সেভ হয়েছে!</div>
+    <div class="note">💡 Firebase সেটআপের ধাপ: README.md-তে "Firebase সেটআপ (৫ মিনিট)" অংশটা দেখো — প্রজেক্ট বানাও → Realtime Database চালু করো → Rules বসাও → Database URL এখানে পেস্ট করো।</div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* =====================================================================
+   GeoPulse — নিজের ফোনের লাইভ লোকেশন ড্যাশবোর্ড
+   =====================================================================
+   ★★★ FIREBASE_CONFIG — আসল লাইভ ডেটার জন্য এখানে তোমার Firebase
+   প্রজেক্টের তথ্য বসাও (অথবা সেটিংস ⚙️ থেকে বসাও — সেটা localStorage-এ
+   সেভ হয়, ফাইলে হাত দিতে হয় না)।
+   README.md-তে "Firebase সেটআপ (৫ মিনিট)" অংশে ধাপে ধাপে লেখা আছে।
+   databaseURL না থাকলে ড্যাশবোর্ড ডেমো মোডে চলে — ডেমো আসল ডেটা না।
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "",        // যেমন: "AIzaSyC..."
+  databaseURL: "",   // যেমন: "https://geopulse-xxxx-default-rtdb.asia-southeast1.firebasedatabase.app"
+  projectId: ""      // যেমন: "geopulse-xxxx"
+};
+/* ---------- End of FIREBASE_CONFIG ---------- */
+
+const $ = id => document.getElementById(id);
+const DHAKA_TZ = 'Asia/Dhaka';
+let mode = 'demo';            // 'demo' | 'live'
+let points = [];              // [{lat, lng, accuracy, battery, timestamp}]
+let statusInfo = null;        // {lat, lng, accuracy, battery, timestamp}
+let map, routeLine, phoneMarker, stopMarkers = [];
+let lastFetchOk = false;
+let gfCircle = null, gfPending = null;   // geofence: map circle + pending center
+let playState = { playing: false, raf: 0, t0: 0, startPerf: 0, marker: null };
+let offlineMode = false, offlineSavedAt = null;   // PWA offline: showing last known data
+
+/* ---------- Helpers ---------- */
+function toDhaka(d) { return new Date(d).toLocaleString('en-GB', { timeZone: DHAKA_TZ, hour12: false }); }
+function dhakaTime(d) { return new Date(d).toLocaleTimeString('en-GB', { timeZone: DHAKA_TZ, hour12: false }); }
+function dhakaDateStr(d) { const p = new Intl.DateTimeFormat('en-CA', { timeZone: DHAKA_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); return p; }
+function todayDhaka() { return dhakaDateStr(new Date()); }
+function haversineKm(a, b) {
+  const R = 6371, r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function totalDistanceKm(pts) { let d = 0; for (let i = 1; i < pts.length; i++) d += haversineKm(pts[i - 1], pts[i]); return d; }
+
+/* ---------- Speed (km/h) — from the point's own GPS speed, else segment speed ---------- */
+function segSpeedKmh(a, b) { const dtH = (b.timestamp - a.timestamp) / 3600000; if (dtH <= 0) return 0; return haversineKm(a, b) / dtH; }
+function pointSpeedKmh(pts, i) { const p = pts[i]; if (typeof p.speed === 'number' && p.speed >= 0) return p.speed; if (i > 0) return segSpeedKmh(pts[i - 1], p); return 0; }
+function currentSpeedKmh(pts) { if (!pts.length) return null; return pointSpeedKmh(pts, pts.length - 1); }
+function maxSpeedKmh(pts) { let m = 0; for (let i = 0; i < pts.length; i++) m = Math.max(m, pointSpeedKmh(pts, i)); return m; }
+function movingTimeMs(pts) { let ms = 0; for (let i = 1; i < pts.length; i++) { if (segSpeedKmh(pts[i - 1], pts[i]) >= 5) ms += pts[i].timestamp - pts[i - 1].timestamp; } return ms; }
+function fmtDur(ms) { const m = Math.round(ms / 60000); if (m < 60) return m + ' মিনিট'; const h = Math.floor(m / 60); return h + ' ঘণ্টা ' + (m % 60) + ' মিনিট'; }
+function fmtAgo(ms) { if (ms < 0) ms = 0; const s = Math.floor(ms / 1000); if (s < 60) return s + ' সেকেন্ড আগে'; const m = Math.floor(s / 60); if (m < 60) return m + ' মিনিট আগে'; const h = Math.floor(m / 60); return h + ' ঘণ্টা ' + (m % 60) + ' মিনিট আগে'; }
+function mulberry32(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function seedFromDate(dateStr) { let s = 0; for (const c of dateStr) s = (s * 31 + c.charCodeAt(0)) >>> 0; return s || 7; }
+
+/* ---------- Firebase config (file value + localStorage override) ---------- */
+function getConfig() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('pt_firebase') || '{}');
+    return {
+      apiKey: saved.apiKey || FIREBASE_CONFIG.apiKey,
+      databaseURL: (saved.databaseURL || FIREBASE_CONFIG.databaseURL || '').replace(/\/$/, ''),
+      projectId: saved.projectId || FIREBASE_CONFIG.projectId
+    };
+  } catch (e) { return FIREBASE_CONFIG; }
+}
+function hasLiveConfig() { return !!getConfig().databaseURL; }
+
+/* ---------- Demo route generator (seeded, Dhaka) ---------- */
+const DEMO_WAYPOINTS = [
+  { name: 'বাসা — ধানমন্ডি', lat: 23.7500, lng: 90.3750, dwellMin: 0 },
+  { name: 'গুলশান ১', lat: 23.7803, lng: 90.4145, dwellMin: 55 },
+  { name: 'বনানী', lat: 23.7948, lng: 90.4043, dwellMin: 40 },
+  { name: 'হাতিরঝিল', lat: 23.7668, lng: 90.4128, dwellMin: 35 },
+  { name: 'বাসা — ধানমন্ডি', lat: 23.7500, lng: 90.3750, dwellMin: 0 }
+];
+function generateDemoPoints(dateStr) {
+  const rnd = mulberry32(seedFromDate(dateStr));
+  const pts = [];
+  const dayStart = new Date(dateStr + 'T02:00:00Z').getTime(); // 08:00 Dhaka
+  let t = dayStart;
+  let battery = 92;
+  const legMinutes = [35, 28, 22, 30];
+  for (let w = 0; w < DEMO_WAYPOINTS.length; w++) {
+    const wp = DEMO_WAYPOINTS[w];
+    // dwell at waypoint (except the very first start point)
+    if (w > 0 && wp.dwellMin > 0) {
+      const n = Math.floor(wp.dwellMin / 5);
+      for (let i = 0; i < n; i++) {
+        pts.push({ lat: wp.lat + (rnd() - .5) * 0.0006, lng: wp.lng + (rnd() - .5) * 0.0006, accuracy: 12 + rnd() * 8, battery: Math.round(battery), timestamp: t });
+        t += 5 * 60000; battery -= 0.25;
+      }
+    } else if (w === 0) {
+      pts.push({ lat: wp.lat, lng: wp.lng, accuracy: 10, battery: Math.round(battery), timestamp: t });
+      t += 2 * 60000;
+    }
+    // travel to next waypoint
+    if (w < DEMO_WAYPOINTS.length - 1) {
+      const next = DEMO_WAYPOINTS[w + 1];
+      const steps = Math.floor(legMinutes[w] / 2);
+      for (let i = 1; i <= steps; i++) {
+        const f = i / steps;
+        pts.push({
+          lat: wp.lat + (next.lat - wp.lat) * f + (rnd() - .5) * 0.0012,
+          lng: wp.lng + (next.lng - wp.lng) * f + (rnd() - .5) * 0.0012,
+          accuracy: 10 + rnd() * 15, battery: Math.round(battery), timestamp: t
+        });
+        t += 2 * 60000; battery -= 0.35;
+      }
+    }
+  }
+  return pts;
+}
+
+/* ---------- Stops detection (stayed >5 min within ~100 m) ---------- */
+function detectStops(pts) {
+  const stops = [];
+  let i = 0;
+  while (i < pts.length) {
+    let j = i;
+    while (j + 1 < pts.length && haversineKm(pts[i], pts[j + 1]) < 0.1) j++;
+    const dwellMs = pts[j].timestamp - pts[i].timestamp;
+    if (dwellMs >= 5 * 60000 && j > i) {
+      stops.push({ lat: pts[i].lat, lng: pts[i].lng, start: pts[i].timestamp, end: pts[j].timestamp, count: j - i + 1 });
+    }
+    i = Math.max(j + 1, i + 1);
+  }
+  return stops;
+}
+
+/* ---------- Reverse geocode (best effort, Nominatim; fallback if offline) ---------- */
+const geoCache = {};
+async function placeName(lat, lng) {
+  const key = lat.toFixed(3) + ',' + lng.toFixed(3);
+  if (geoCache[key]) return geoCache[key];
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lng + '&zoom=16&accept-language=bn', { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(5000) });
+    const j = await r.json();
+    const name = (j && j.display_name) ? j.display_name.split(',').slice(0, 2).join(', ') : 'অজানা জায়গা';
+    geoCache[key] = name; return name;
+  } catch (e) { geoCache[key] = 'অজানা জায়গা'; return 'অজানা জায়গা'; }
+}
+
+/* ---------- Geofence (home zone) ---------- */
+function getGeofence() { try { return JSON.parse(localStorage.getItem('gp_geofence') || 'null'); } catch (e) { return null; } }
+function saveGeofence(z) { if (z) localStorage.setItem('gp_geofence', JSON.stringify(z)); else localStorage.removeItem('gp_geofence'); }
+function geofenceEvents(pts, zone) {
+  if (!zone || !pts.length) return [];
+  const evs = []; let prev = null;
+  for (const p of pts) {
+    const inside = haversineKm(p, zone) * 1000 <= zone.radiusM;
+    if (prev === false && inside) evs.push({ type: 'in', ts: p.timestamp });
+    if (prev === true && !inside) evs.push({ type: 'out', ts: p.timestamp });
+    prev = inside;
+  }
+  return evs;
+}
+function renderGeofence() {
+  const zone = getGeofence();
+  const statusEl = $('gfStatus'), centerEl = $('gfCenterLabel'), evEl = $('gfEvents');
+  if (gfCircle) { gfCircle.remove(); gfCircle = null; }
+  if (!zone) {
+    statusEl.textContent = '— সেট করা হয়নি';
+    centerEl.textContent = 'কেন্দ্র: সেট করা হয়নি';
+    evEl.innerHTML = '<p style="color:var(--muted)">এখনো কোনো হোম জোন সেট করা হয়নি।</p>';
+    return;
+  }
+  centerEl.textContent = 'কেন্দ্র: ' + zone.lat.toFixed(5) + ', ' + zone.lng.toFixed(5) + ' · Radius: ' + zone.radiusM + ' মিটার';
+  if (map && typeof L !== 'undefined' && typeof L.circle === 'function') {
+    gfCircle = L.circle([zone.lat, zone.lng], { radius: zone.radiusM, color: '#00c8ff', fillColor: '#00c8ff', fillOpacity: 0.12, weight: 2 }).addTo(map);
+  }
+  if (!points.length) { statusEl.textContent = '— ডেটা নেই'; evEl.innerHTML = '<p style="color:var(--muted)">আজকের কোনো লোকেশন ডেটা নেই।</p>'; return; }
+  const last = points[points.length - 1];
+  const inside = haversineKm(last, zone) * 1000 <= zone.radiusM;
+  statusEl.textContent = inside ? '🏠 ফোন এখন বাড়ির এলাকায় আছে' : '🚶 ফোন এখন বাড়ির এলাকার বাইরে';
+  const evs = geofenceEvents(points, zone);
+  if (!evs.length) { evEl.innerHTML = '<p style="color:var(--muted)">আজ এই জোনে ঢোকা/বেরোনোর ঘটনা ঘটেনি।</p>'; return; }
+  evEl.innerHTML = evs.slice(-10).reverse().map(e =>
+    '<div class="gf-event' + (e.type === 'out' ? ' out' : '') + '"><b>' + (e.type === 'in' ? '🏠 বাড়িতে ঢুকেছে' : '🚶 বাড়ি থেকে বেরিয়েছে') + '</b> — ' + dhakaTime(e.ts) + '</div>'
+  ).join('');
+}
+
+/* ---------- Route playback (animate the day's route) ---------- */
+function playDurationMs() { return points.length > 1 ? points[points.length - 1].timestamp - points[0].timestamp : 0; }
+function posAtTime(t) {
+  if (!points.length) return null;
+  const t0 = points[0].timestamp, target = t0 + t;
+  if (target <= t0) return { lat: points[0].lat, lng: points[0].lng, ts: t0 };
+  for (let i = 1; i < points.length; i++) {
+    if (points[i].timestamp >= target) {
+      const a = points[i - 1], b = points[i], f = (target - a.timestamp) / Math.max(1, b.timestamp - a.timestamp);
+      return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f, ts: target };
+    }
+  }
+  const l = points[points.length - 1];
+  return { lat: l.lat, lng: l.lng, ts: l.timestamp };
+}
+function updatePlayhead(t) {
+  const total = playDurationMs();
+  const pos = posAtTime(t);
+  $('playRange').value = total ? (t / total * 100) : 0;
+  $('playTime').textContent = pos ? dhakaTime(pos.ts) : '—';
+  if (pos && map && typeof L !== 'undefined') {
+    if (playState.marker && typeof playState.marker.setLatLng === 'function') {
+      playState.marker.setLatLng([pos.lat, pos.lng]);
+    } else {
+      if (playState.marker) { try { playState.marker.remove(); } catch (e) {} playState.marker = null; }
+      playState.marker = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: '', html: '<div class="phone-marker"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(map);
+    }
+  }
+}
+function playTick(now) {
+  if (!playState.playing) return;
+  const factor = parseFloat($('playSpeed').value) || 4;
+  const t = playState.t0 + (now - playState.startPerf) * factor;
+  const total = playDurationMs();
+  if (t >= total) { updatePlayhead(total); stopPlayback(); return; }
+  updatePlayhead(t);
+  playState.raf = requestAnimationFrame(playTick);
+}
+function startPlayback() {
+  if (points.length < 2) return;
+  playState.playing = true; playState.t0 = 0; playState.startPerf = performance.now();
+  $('playBtn').textContent = '⏸️ থামাও';
+  playState.raf = requestAnimationFrame(playTick);
+}
+function stopPlayback() {
+  if (!playState.playing && !playState.raf) { $('playBtn').textContent = '▶️ রুট চালাও'; return; }
+  playState.playing = false;
+  if (playState.raf) cancelAnimationFrame(playState.raf);
+  playState.raf = 0;
+  $('playBtn').textContent = '▶️ রুট চালাও';
+}
+
+/* ---------- Offline cache (PWA: last known data) ---------- */
+function saveLastData(dateStr) {
+  try { localStorage.setItem('gp_last_data', JSON.stringify({ dateStr, points: points.slice(-500), status: statusInfo, savedAt: Date.now() })); } catch (e) {}
+}
+function loadCachedData(dateStr) {
+  try {
+    const c = JSON.parse(localStorage.getItem('gp_last_data') || 'null');
+    if (c && c.dateStr === dateStr && Array.isArray(c.points)) return c;
+  } catch (e) {}
+  return null;
+}
+function renderOfflineBanner() {
+  const offline = mode === 'live' && (offlineMode || (typeof navigator !== 'undefined' && navigator.onLine === false));
+  $('offlineBanner').classList.toggle('show', offline && points.length > 0);
+  if (offline && points.length > 0) $('offlineSavedAt').textContent = offlineSavedAt ? '(শেষ জানা ডেটা: ' + dhakaTime(offlineSavedAt) + ')' : '';
+}
+
+/* ---------- Trip summary + speed + low-battery ---------- */
+function renderTripAndSpeed() {
+  if (!points.length) {
+    $('statSpeed').textContent = '—'; $('statSpeedSub').textContent = 'ফোন কত জোরে চলছে';
+    $('tripDistance').textContent = '—'; $('tripMoving').textContent = '—'; $('tripMaxSpeed').textContent = '—'; $('tripStops').textContent = '—';
+    return;
+  }
+  const cur = currentSpeedKmh(points);
+  $('statSpeed').innerHTML = (cur != null ? Math.round(cur) : '—') + ' <small>কিমি/ঘণ্টা</small>';
+  $('statSpeedSub').textContent = mode === 'demo' ? 'ডেমো ডেটা' : 'সর্বশেষ গতিবেগ';
+  $('tripDistance').innerHTML = totalDistanceKm(points).toFixed(1) + ' <small>কিমি</small>';
+  $('tripMoving').textContent = fmtDur(movingTimeMs(points));
+  $('tripMaxSpeed').innerHTML = Math.round(maxSpeedKmh(points)) + ' <small>কিমি/ঘণ্টা</small>';
+  $('tripStops').textContent = detectStops(points).length;
+}
+function renderBatteryAlert() {
+  const lastB = points.length ? points[points.length - 1].battery : null;
+  if (lastB != null && lastB < 20) {
+    $('batteryAlert').classList.add('show');
+    $('batteryAlertText').textContent = 'এখন ' + lastB + '% — ফোনটা চার্জে দেওয়া দরকার!';
+  } else $('batteryAlert').classList.remove('show');
+}
+
+/* ---------- Live data (Firebase REST — the exact paths the Android app writes) ---------- */
+async function fetchLiveDay(dateStr) {
+  const cfg = getConfig();
+  const r = await fetch(cfg.databaseURL + '/devices/main/locations/' + dateStr + '.json');
+  if (!r.ok) throw new Error('Firebase read failed: ' + r.status);
+  const obj = await r.json();
+  if (!obj) return [];
+  const arr = Object.values(obj).filter(p => p && typeof p.lat === 'number' && typeof p.lng === 'number' && p.timestamp);
+  arr.sort((a, b) => a.timestamp - b.timestamp);
+  return arr;
+}
+async function fetchLiveStatus() {
+  const cfg = getConfig();
+  try {
+    const r = await fetch(cfg.databaseURL + '/devices/main/status.json');
+    if (!r.ok) return null;
+    const s = await r.json();
+    return (s && typeof s.lat === 'number') ? s : null;
+  } catch (e) { return null; }
+}
+
+/* ---------- Load a day ---------- */
+async function loadDay(dateStr) {
+  stopPlayback();
+  $('playRange').value = 0; $('playTime').textContent = '—';
+  points = []; statusInfo = null; lastFetchOk = false; offlineMode = false; offlineSavedAt = null;
+  if (mode === 'demo') {
+    points = generateDemoPoints(dateStr);
+    // Demo route is a sample: anchor its end to ~2 min ago so "শেষ দেখা"
+    // never shows a future/negative time when viewed early in the day.
+    if (dateStr === todayDhaka() && points.length) {
+      const shift = points[points.length - 1].timestamp - (Date.now() - 2 * 60000);
+      if (shift > 0) points.forEach(p => { p.timestamp -= shift; });
+    }
+    statusInfo = points.length ? points[points.length - 1] : null;
+    lastFetchOk = true;
+  } else {
+    try {
+      points = await fetchLiveDay(dateStr);
+      statusInfo = await fetchLiveStatus();
+      lastFetchOk = true;
+      offlineMode = false;
+      saveLastData(dateStr);   // PWA offline: remember the last known data
+    } catch (e) {
+      // Offline? Fall back to the last known data so the dashboard still
+      // shows the last location/route with a clear offline label.
+      const cached = loadCachedData(dateStr);
+      if (cached && cached.points.length) {
+        points = cached.points; statusInfo = cached.status;
+        lastFetchOk = true; offlineMode = true; offlineSavedAt = cached.savedAt;
+      } else {
+        lastFetchOk = false;
+        console.error('লাইভ ডেটা পড়া যায়নি:', e);
+      }
+    }
+  }
+  render();
+}
+
+/* ---------- Map ---------- */
+function ensureMap() {
+  if (map) return true;
+  if (typeof L === 'undefined') {
+    $('map').innerHTML = '<div style="padding:40px 20px;text-align:center;color:var(--muted)">🗺️ ম্যাপ লোড হয়নি — ইন্টারনেট সংযোগ চেক করো (Leaflet CDN লাগবে)।<br>নিচের তথ্যগুলো (দূরত্ব, থামার জায়গা) তবুও দেখাবে।</div>';
+    return false;
+  }
+  map = L.map('map').setView([23.7803, 90.4145], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+  // Click the map to pick a geofence center (saved only when "সেভ করো" is pressed).
+  if (typeof map.on === 'function') map.on('click', e => {
+    gfPending = { lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) };
+    $('gfCenterLabel').textContent = 'কেন্দ্র (অস্থায়ী): ' + gfPending.lat + ', ' + gfPending.lng + ' — সেভ করলে বসবে';
+  });
+  const wm = document.createElement('div');
+  wm.className = 'map-watermark'; wm.id = 'mapWatermark'; wm.style.display = 'none';
+  wm.textContent = 'ডেমো — আসল ডেটা না';
+  $('map').appendChild(wm);
+  return true;
+}
+function clearMapLayers() {
+  if (routeLine) { routeLine.remove(); routeLine = null; }
+  if (phoneMarker) { phoneMarker.remove(); phoneMarker = null; }
+  if (gfCircle) { gfCircle.remove(); gfCircle = null; }
+  if (playState.marker) { try { playState.marker.remove(); } catch (e) {} playState.marker = null; }
+  stopMarkers.forEach(m => m.remove()); stopMarkers = [];
+}
+
+/* ---------- Render ---------- */
+function render() {
+  // Mode chrome
+  const badge = $('modeBadge');
+  if (mode === 'demo') {
+    badge.className = 'mode-badge demo'; badge.textContent = 'ডেমো — আসল ডেটা না';
+    $('demoBanner').classList.add('show'); $('liveBar').classList.remove('show');
+    $('goLiveBtn2').style.display = '';
+  } else {
+    badge.className = 'mode-badge live'; badge.textContent = 'লাইভ';
+    $('demoBanner').classList.remove('show'); $('liveBar').classList.add('show');
+    $('goLiveBtn2').style.display = 'none';
+  }
+
+  const hasData = points.length > 0;
+  $('emptyState').classList.toggle('show', mode === 'live' && !hasData && lastFetchOk);
+  if (mode === 'live' && !lastFetchOk) {
+    $('emptyState').classList.add('show');
+    $('emptyState').querySelector('h3').textContent = 'লাইভ ডেটা পড়া যাচ্ছে না';
+    $('emptyState').querySelector('p').textContent = 'Firebase-এ সংযোগ করা যাচ্ছে না। Database URL ঠিক আছে কিনা সেটিংস থেকে দেখো, আর ইন্টারনেট চেক করো।';
+  } else if (mode === 'live' && hasData) {
+    $('emptyState').querySelector('h3').textContent = 'এখনো কোনো লোকেশন আসেনি';
+    $('emptyState').querySelector('p').textContent = 'ফোনের অ্যাপ থেকে এখনো আসল GPS ডেটা আসেনি। ফোনে GeoPulse অ্যাপ খুলে ট্র্যাকিং চালু করো — লোকেশন আসলেই এখানে রুট দেখাবে। কোনো নকল লোকেশন দেখানো হয় না।';
+  }
+
+  // Stats
+  if (hasData) {
+    const dist = totalDistanceKm(points);
+    $('statDistance').innerHTML = dist.toFixed(1) + ' <small>কিমি</small>';
+    $('statDistanceSub').textContent = mode === 'demo' ? 'আজকের রুট (ডেমো — আসল না)' : 'আজকের রুট';
+    const last = points[points.length - 1];
+    $('statLastSeen').textContent = dhakaTime(last.timestamp);
+    $('statLastSeenSub').textContent = fmtAgo(Date.now() - last.timestamp);
+    $('statBattery').innerHTML = (last.battery != null ? last.battery : '—') + ' <small>%</small>';
+    if (mode === 'demo') {
+      // Demo must never claim live data is flowing.
+      $('statStatus').textContent = '🟡 ডেমো';
+      $('statStatusSub').textContent = 'এটা আসল ডেটা না — নমুনা রুট';
+    } else {
+      const online = Date.now() - last.timestamp < 5 * 60000;
+      $('statStatus').textContent = online ? '🟢 অনলাইন' : '🔴 অফলাইন';
+      $('statStatusSub').textContent = online ? 'ফোন থেকে ডেটা আসছে' : '৫ মিনিটের বেশি আপডেট নেই';
+    }
+  } else {
+    $('statDistance').textContent = '—'; $('statLastSeen').textContent = '—';
+    $('statLastSeenSub').textContent = 'ফোনের শেষ লোকেশন'; $('statBattery').textContent = '—';
+    $('statStatus').textContent = '—'; $('statStatusSub').textContent = '৫ মিনিটের মধ্যে আপডেট এলে অনলাইন';
+  }
+
+  // Map
+  if (ensureMap()) {
+    clearMapLayers();
+    if (hasData) {
+      const latlngs = points.map(p => [p.lat, p.lng]);
+      routeLine = L.polyline(latlngs, { color: '#00e68a', weight: 4, opacity: 0.9 }).addTo(map);
+      L.circleMarker(latlngs[0], { radius: 6, color: '#fff', fillColor: '#00c8ff', fillOpacity: 1 }).addTo(map).bindPopup('শুরু: ' + dhakaTime(points[0].timestamp));
+      const last = points[points.length - 1];
+      phoneMarker = L.marker([last.lat, last.lng], { icon: L.divIcon({ className: '', html: '<div class="phone-marker"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(map)
+        .bindPopup('<b>ফোন এখন এখানে</b><br>' + dhakaTime(last.timestamp) + ' · ব্যাটারি ' + (last.battery != null ? last.battery + '%' : '—'));
+      map.fitBounds(routeLine.getBounds().pad(0.15));
+    }
+  }
+  // Demo watermark on the map (set after ensureMap creates it).
+  const wm = $('mapWatermark');
+  if (wm) wm.style.display = mode === 'demo' ? '' : 'none';
+
+  // Stops
+  renderStops();
+  updateLiveBar();
+  // Speed, trip summary, low-battery alert, offline banner, geofence
+  renderTripAndSpeed();
+  renderBatteryAlert();
+  renderOfflineBanner();
+  renderGeofence();
+}
+
+async function renderStops() {
+  const list = $('stopsList');
+  if (!points.length) { list.innerHTML = '<p style="color:var(--muted)">এখনো কোনো থামার জায়গা পাওয়া যায়নি।</p>'; $('statStops').textContent = '—'; $('stopsNote').textContent = ''; return; }
+  const stops = detectStops(points);
+  $('statStops').textContent = stops.length;
+  $('stopsNote').textContent = mode === 'demo' ? '(ডেমো ডেটা — আসল ডেটা না)' : '';
+  if (!stops.length) { list.innerHTML = '<p style="color:var(--muted)">আজ কোনো জায়গায় ৫ মিনিটের বেশি থামেনি — ফোন সারাক্ষণ চলন্ত ছিল।</p>'; return; }
+  list.innerHTML = '';
+  stops.forEach((s, idx) => {
+    if (typeof L !== 'undefined' && map) {
+      const m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: '<div class="stop-marker">' + (idx + 1) + '</div>', iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(map);
+      stopMarkers.push(m);
+    }
+    // Card renders immediately; the place name fills in when geocoding returns.
+    const card = document.createElement('div');
+    card.className = 'stop-card';
+    card.innerHTML = '<div class="stop-num">' + (idx + 1) + '</div><div><div class="place">জায়গা খুঁজছি…</div><div class="meta">এসেছে ' + dhakaTime(s.start) + ' · গেছে ' + dhakaTime(s.end) + '</div></div><div class="dur">' + fmtDur(s.end - s.start) + '</div>';
+    list.appendChild(card);
+    placeName(s.lat, s.lng).then(name => {
+      const el = card.querySelector('.place');
+      if (el) el.textContent = name;
+    });
+  });
+}
+
+/* ---------- Live bar: green dot + seconds since last update ---------- */
+function updateLiveBar() {
+  if (mode !== 'live') return;
+  const lastTs = statusInfo ? statusInfo.timestamp : (points.length ? points[points.length - 1].timestamp : null);
+  const dot = $('liveDot'), txt = $('liveText');
+  if (!lastTs) {
+    dot.classList.add('stale');
+    txt.innerHTML = '<b>অফলাইন</b> — এখনো কোনো আসল ডেটা আসেনি';
+    $('lastUpdateSec').textContent = '—';
+    $('liveBattery').textContent = '—';
+    $('liveBar').classList.add('stale');
+    return;
+  }
+  const ageMs = Date.now() - lastTs;
+  const fresh = ageMs < 5 * 60000;
+  dot.classList.toggle('stale', !fresh);
+  $('liveBar').classList.toggle('stale', !fresh);
+  txt.innerHTML = fresh ? '<b>লাইভ</b> — ফোন থেকে আসল ডেটা আসছে' : '<b>অফলাইন</b> — ফোন থেকে ' + fmtAgo(ageMs) + ' ধরে আপডেট নেই';
+  $('lastUpdateSec').textContent = fmtAgo(ageMs);
+  const b = statusInfo ? statusInfo.battery : points[points.length - 1].battery;
+  $('liveBattery').textContent = (b != null ? b + '%' : '—');
+}
+
+/* ---------- PIN ---------- */
+function getPin() { return localStorage.getItem('pt_pin') || '1234'; }
+function tryUnlock() {
+  const v = $('pinInput').value.trim();
+  if (v === getPin()) { sessionStorage.setItem('pt_unlocked', '1'); $('pinScreen').classList.add('hidden'); initAfterUnlock(); }
+  else { $('pinError').style.display = 'block'; $('pinInput').value = ''; $('pinInput').focus(); }
+}
+
+/* ---------- Settings ---------- */
+function openSettings() {
+  const cfg = getConfig();
+  $('cfgDbUrl').value = cfg.databaseURL; $('cfgApiKey').value = cfg.apiKey; $('cfgProjectId').value = cfg.projectId;
+  $('cfgPin').value = ''; $('cfgSaved').style.display = 'none';
+  $('settingsModal').classList.add('show');
+}
+function saveSettings() {
+  const db = $('cfgDbUrl').value.trim().replace(/\/$/, '');
+  const pin = $('cfgPin').value.trim();
+  localStorage.setItem('pt_firebase', JSON.stringify({ databaseURL: db, apiKey: $('cfgApiKey').value.trim(), projectId: $('cfgProjectId').value.trim() }));
+  if (/^\d{4,8}$/.test(pin)) localStorage.setItem('pt_pin', pin);
+  $('cfgSaved').style.display = 'block';
+  mode = db ? 'live' : 'demo';
+  setTimeout(() => { $('settingsModal').classList.remove('show'); loadDay($('dayPicker').value || todayDhaka()); }, 600);
+}
+
+/* ---------- GPX export ---------- */
+function exportGPX() {
+  if (!points.length) return;
+  let gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="GeoPulse" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>GeoPulse ' + ($('dayPicker').value || todayDhaka()) + '</name><trkseg>\n';
+  for (const p of points) gpx += '<trkpt lat="' + p.lat.toFixed(6) + '" lon="' + p.lng.toFixed(6) + '"><time>' + new Date(p.timestamp).toISOString() + '</time></trkpt>\n';
+  gpx += '</trkseg></trk></gpx>';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
+  a.download = 'geopulse-' + ($('dayPicker').value || todayDhaka()) + '.gpx';
+  a.click();
+}
+
+/* ---------- Clock + tickers ---------- */
+function tickClock() {
+  const now = new Date();
+  $('clockTime').textContent = dhakaTime(now);
+  $('clockDate').textContent = new Date(now).toLocaleDateString('bn-BD', { timeZone: DHAKA_TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+function initAfterUnlock() {
+  tickClock(); setInterval(tickClock, 1000);
+  setInterval(updateLiveBar, 1000);           // seconds-since-last-update ticker
+  setInterval(() => { if (mode === 'live') loadDay($('dayPicker').value || todayDhaka()); }, 15000); // live poll
+  $('dayPicker').value = todayDhaka();
+  mode = hasLiveConfig() ? 'live' : 'demo';
+  loadDay(todayDhaka());
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('unlockBtn').addEventListener('click', tryUnlock);
+  $('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
+  $('settingsBtn').addEventListener('click', openSettings);
+  $('goLiveBtn').addEventListener('click', openSettings);
+  $('goLiveBtn2').addEventListener('click', openSettings);
+  $('emptyGoLive').addEventListener('click', openSettings);
+  $('closeSettingsBtn').addEventListener('click', () => $('settingsModal').classList.remove('show'));
+  $('saveCfgBtn').addEventListener('click', saveSettings);
+  $('demoBtn').addEventListener('click', () => { localStorage.removeItem('pt_firebase'); mode = 'demo'; $('settingsModal').classList.remove('show'); loadDay($('dayPicker').value || todayDhaka()); });
+  $('refreshBtn').addEventListener('click', () => loadDay($('dayPicker').value || todayDhaka()));
+  $('dayPicker').addEventListener('change', () => loadDay($('dayPicker').value || todayDhaka()));
+  $('centerBtn').addEventListener('click', () => { if (map && points.length) { const l = points[points.length - 1]; map.setView([l.lat, l.lng], 16); } });
+  $('gpxBtn').addEventListener('click', exportGPX);
+  // Geofence controls
+  $('gfUsePhoneBtn').addEventListener('click', () => {
+    if (!points.length) { $('gfCenterLabel').textContent = 'ফোনের কোনো লোকেশন নেই — আগে ডেটা আসতে দাও বা ম্যাপে ক্লিক করো।'; return; }
+    const l = points[points.length - 1];
+    gfPending = { lat: +l.lat.toFixed(6), lng: +l.lng.toFixed(6) };
+    $('gfCenterLabel').textContent = 'কেন্দ্র (অস্থায়ী): ' + gfPending.lat + ', ' + gfPending.lng + ' — সেভ করলে বসবে';
+  });
+  $('gfSaveBtn').addEventListener('click', () => {
+    if (!gfPending) { $('gfCenterLabel').textContent = 'আগে ম্যাপে ক্লিক করো বা "ফোনের এখনকার জায়গা" বেছে নাও।'; return; }
+    const r = Math.max(50, Math.min(5000, parseInt($('gfRadius').value, 10) || 200));
+    saveGeofence({ lat: gfPending.lat, lng: gfPending.lng, radiusM: r, name: 'বাসা' });
+    gfPending = null; renderGeofence();
+  });
+  $('gfClearBtn').addEventListener('click', () => { saveGeofence(null); gfPending = null; renderGeofence(); });
+  // Playback controls
+  $('playBtn').addEventListener('click', () => { if (playState.playing) stopPlayback(); else startPlayback(); });
+  $('playRange').addEventListener('input', () => {
+    const total = playDurationMs(); if (!total) return;
+    const t = parseFloat($('playRange').value) / 100 * total;
+    if (playState.playing) { playState.t0 = t; playState.startPerf = performance.now(); }
+    updatePlayhead(t);
+  });
+  // PWA: service worker (only on http/https — not file:// previews)
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+  window.addEventListener('online', () => { offlineMode = false; loadDay($('dayPicker').value || todayDhaka()); });
+  window.addEventListener('offline', () => { renderOfflineBanner(); });
+  if (sessionStorage.getItem('pt_unlocked') === '1') { $('pinScreen').classList.add('hidden'); initAfterUnlock(); }
+  else { $('pinInput').focus(); }
+});
+</script>
+</body>
+</html>

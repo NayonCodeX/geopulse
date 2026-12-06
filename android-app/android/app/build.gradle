@@ -1,0 +1,32 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace "com.nayoncodex.geopulse"
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.nayoncodex.geopulse"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Signing: create your own keystore. Never commit a keystore
+            // or its password to this repo (see BUILD.md).
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    // Fused Location Provider — GPS for the foreground LocationService.
+    implementation 'com.google.android.gms:play-services-location:21.2.0'
+}

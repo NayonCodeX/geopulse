@@ -1,0 +1,1 @@
+{"background_color":"#070b09","description":"GeoPulse — নিজের ফোনের লাইভ লোকেশন ট্র্যাকার। GPS থেকে লোকেশন Firebase-এ পাঠায়, ড্যাশবোর্ডে লাইভ দেখায়।","display":"standalone","icons":[{"purpose":"any","sizes":"512x512","src":"icon.svg","type":"image/svg+xml"}],"name":"GeoPulse","short_name":"GeoPulse","start_url":"index.html","theme_color":"#070b09"}
