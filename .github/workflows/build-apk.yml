@@ -37,6 +37,11 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action's default package list includes the obsolete "tools"
+          # package, which Google removed from the SDK repo — sdkmanager
+          # fails on it (exit 1). Install only the packages this build needs.
+          packages: platform-tools platforms;android-34 build-tools;34.0.0
 
       - name: Install Capacitor dependencies
         working-directory: android-app
